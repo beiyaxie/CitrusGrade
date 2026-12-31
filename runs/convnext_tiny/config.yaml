@@ -1,0 +1,51 @@
+data:
+  root: C:/Users/xiehe/Desktop/1228复核包
+  grades:
+  - A
+  - B
+  - C
+  - E
+  index_csv: data/index.csv
+  splits_json: data/splits.json
+  num_folds: 5
+  seed: 42
+model:
+  name: convnext_tiny.fb_in22k_ft_in1k
+  pretrained: true
+  img_size: 224
+  eval_resize: 256
+  drop_rate: 0.2
+  drop_path_rate: 0.2
+train:
+  epochs: 30
+  batch_size: 32
+  workers: 4
+  weight_decay: 0.05
+  lr_backbone: 0.0003
+  lr_head: 0.001
+  warmup_epochs: 3
+  label_smoothing: 0.1
+  class_weight: sqrt
+  grad_clip: 1.0
+  amp: true
+  early_stop_patience: 10
+  seed: 42
+  eval_tta: true
+  augment:
+    rrc_scale:
+    - 0.7
+    - 1.0
+    rrc_ratio:
+    - 0.85
+    - 1.18
+    rotation: 15
+    hflip: 0.5
+    vflip: 0.2
+    color_jitter:
+    - 0.2
+    - 0.2
+    - 0.15
+    - 0.02
+    random_erasing: 0.1
+out:
+  dir: runs/convnext_tiny
