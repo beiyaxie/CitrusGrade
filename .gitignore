@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 outputs/
+/1228复核包/
 runs/*/fold_*/
 runs/*/*.log
 runs/*/eval_external/
