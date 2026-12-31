@@ -2,7 +2,7 @@
 # 相对路径均相对项目根目录（柑橘分类/）
 
 data:
-  root: "C:/Users/xiehe/Desktop/1228复核包"   # 原始数据目录（只读，不会修改）
+  root: "C:/Users/xiehe/Desktop/柑橘分类/1228复核包"   # 数据集目录（已加入 .gitignore，只读，不会被提交）
   grades: ["A", "B", "C", "E"]                 # 参与训练的等级；拿不准/复核标准/exe/txt 自动忽略
   index_csv: "data/index.csv"                  # 自动生成的图片索引
   splits_json: "data/splits.json"              # 自动生成的按果子分组 5 折划分
