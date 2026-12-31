@@ -55,7 +55,8 @@ DEFAULTS = {
     },
     # 几何测径 / 颜色 / 协议输出（不参与模型训练）
     "measure": {
-        "mm_per_px": 0.532,
+        "mm_per_px": 0.5049,
+        "mm_offset": 3.74,
         "min_area_ratio": 0.02,
         "orange_hue_range": [4, 28],
         "orange_sat_min": 50,

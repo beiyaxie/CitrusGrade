@@ -46,7 +46,8 @@ out:
 
 # ---- 以下为协议输出所需的几何测径 / 颜色判断参数（无需训练） ----
 measure:
-  mm_per_px: 0.532                             # 默认假设比例尺（中位果径≈70mm）；拿到现场标定后改这里
+  mm_per_px: 0.5049                            # 现场分选软件标定: 果径(mm) = 像素 × 0.5049 + 3.74
+  mm_offset: 3.74                              # 截距
   min_area_ratio: 0.02                         # 前景面积占比 < 2% 判为空杯
   orange_hue_range: [4, 28]                    # OpenCV HSV 色相范围：橙/橙红
   orange_sat_min: 50

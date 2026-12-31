@@ -248,11 +248,14 @@ OOF 归一化混淆矩阵（行=真实，列=预测）：
 |---|---|---|
 | `ch` | 1~4 | 模拟阶段固定（`--ch` 或配置 `protocol.channel`） |
 | `cup` | 1~638 | 模拟阶段按顺序递增并回绕；真实产线需改为 Modbus TCP 读 PLC 40003 后按 `cup=((C0-1-offset)%638+638)%638+1` 换算 |
-| `diameter` | mm，1 位小数；空杯为 `0` | 果实分割 → 凸包 → 最大 Feret 径（任意方向最大直径，像素） × `measure.mm_per_px`；空杯填 0 |
+| `diameter` | mm，1 位小数；空杯为 `0` | 果实分割 → 凸包 → 最大 Feret 径（任意方向最大直径，像素）→ `像素 × measure.mm_per_px + measure.mm_offset`；空杯填 0 |
 | `color` | `"橙"` / `"非橙"` / 空杯 `"无"` | 果实内部橙色像素（HSV：H 4~28、S>50、V>40）占比 ≥ 0.5 → 橙，否则非橙 |
 | `defect` | `"A"`/`"B"`/`"C"`/`"E"`；空杯 `"无"` | 现有 5 折集成模型 + TTA；按老板要求额外保留 `E`（需总控端接受 `"E"` 枚举） |
 
-- **默认比例尺是假设值**：`measure.mm_per_px: 0.532`。依据：本数据集 4069 张图的最大 Feret 径中位数为 131.7 px，按常见柑橘最大横径约 70 mm 反推。拿到标定系数或卡尺实测数据后，只需改 `configs/convnext_tiny.yaml` 的 `measure.mm_per_px`（或命令行 `--mm-per-px`），不用重训模型。
+- **果径换算公式已对齐现场软件**：采用现场分选软件“校准：果杯号和果径”界面的标定公式
+  `果径(毫米) = 像素 × 0.5049 + 3.74`（界面示例：100 像素 = 54.2 mm，130 像素 = 69.4 mm，160 像素 = 84.5 mm）。
+  配置项：`measure.mm_per_px: 0.5049`、`measure.mm_offset: 3.74`，也可命令行 `--mm-per-px` / `--mm-offset` 覆盖。
+  按本数据集最大 Feret 径中位数 131.7 px 计算约为 70.2 mm，与常见柑橘横径一致。前提是我方“最大 Feret 像素”与原软件“像素”口径一致，建议后续用卡尺实测或原软件记录核对；如需重新标定，只需改这两个参数，不用重训模型。
 - **颜色阈值说明**：本数据集 4069 张图橙色占比全部 ≥ 0.70，均为橙果，因此当前阈值能保证本数据集全部判“橙”；遇到青果/黄果/其他颜色物体按规则判“非橙”。如有新样本可再校准 `measure.orange_hue_range` / `orange_ratio_threshold`。
 - **空杯**：前景面积占画面 < `measure.min_area_ratio`（默认 2%）判为空杯，输出 `diameter:0, color:"无", defect:"无"`，模型不参与。
 - 可视化抽检：`--debug-dir DIR` 会为每张图输出轮廓（绿）和最大直径线（蓝）叠加图。
@@ -277,7 +280,7 @@ $env:PYTHONUTF8 = "1"
 # ① 图片/文件夹 → 协议格式 NDJSON + 明细 CSV
 & $PY -X utf8 scripts\export_protocol.py --run runs\convnext_tiny --source "D:\待检图片" --ch 1 --cup-start 1
 #    输出: outputs\protocol_<名称>.ndjson（UTF-8，每行一个果杯）与同名 .csv（含直径像素值、橙色占比、置信度等）
-#    可选: --debug-dir outputs\debug 保存分割/测径叠加图；--mm-per-px 0.532 覆盖比例尺
+#    可选: --debug-dir outputs\debug 保存分割/测径叠加图；--mm-per-px 0.5049 --mm-offset 3.74 覆盖换算公式
 
 # ② 本地模拟联调（两个终端）
 # 终端 1：模拟分选总控，监听 14941（或 49401）
@@ -289,9 +292,9 @@ $env:PYTHONUTF8 = "1"
 示例 NDJSON（实测生成）：
 
 ```json
-{"ch":1,"cup":1,"diameter":77.1,"color":"橙","defect":"A"}
-{"ch":1,"cup":8,"diameter":77.3,"color":"橙","defect":"E"}
-{"ch":1,"cup":9,"diameter":77.1,"color":"非橙","defect":"A"}
+{"ch":1,"cup":1,"diameter":77.0,"color":"橙","defect":"A"}
+{"ch":1,"cup":8,"diameter":77.1,"color":"橙","defect":"E"}
+{"ch":1,"cup":9,"diameter":77.0,"color":"非橙","defect":"A"}
 {"ch":1,"cup":10,"diameter":0,"color":"无","defect":"无"}
 ```
 
@@ -301,4 +304,5 @@ $env:PYTHONUTF8 = "1"
 
 - 协议 v1.1 原文 `color` 枚举为 `红/黄/绿`、`defect` 仅 `A/B/C`；按老板最新口径，我们输出 `橙/非橙/无` 和 `A/B/C/E/无`，需总控端同步接受这些取值（模拟端已同时兼容两种枚举）。
 - `ch`、`cup` 目前是模拟值，不是真实 PLC 同步结果；真实现场需补 Modbus TCP 读 40003 与 `offset` 换算（协议第 2.1 节公式），其余输出逻辑可直接复用。
-- 直径精度取决于原图分辨率与 `mm_per_px` 标定；当前是假设比例尺，不能作为真实毫米对外验收。
+- 直径换算已采用现场软件公式 `像素 × 0.5049 + 3.74`；精度还取决于像素测量口径是否与原软件一致以及原图分辨率，建议用卡尺或原软件历史记录抽检核对。
+- 现场校准界面另显示杯号偏移参考：`1 号画面到 0 位的杯数（上游为负） = -21`（0 位 163 号杯时 1 号画面为 183 号杯），真实接入 PLC 时可作为 `offset` 配置起点。

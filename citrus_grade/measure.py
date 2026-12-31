@@ -3,7 +3,9 @@
 - 分割：黑底单果，HSV 亮度/饱和度阈值 + 形态学闭运算 + 最大连通域 + 填洞
 - 直径：凸包 + 旋转卡壳（暴力枚举凸包顶点），即任意方向最大直径（最大 Feret 径）
 - 颜色：果实内部区域“橙色像素”占比 >= 阈值 → 橙，否则 非橙
-- 比例尺：mm_per_px 为默认假设值，拿到现场标定后修改配置即可
+- 果径换算：diameter_mm = diameter_px * mm_per_px + mm_offset
+  默认采用现场分选软件“校准：果杯号和果径”界面中的标定公式：
+  果径(毫米) = 像素 × 0.5049 + 3.74
 """
 from __future__ import annotations
 
@@ -14,7 +16,8 @@ import cv2
 import numpy as np
 
 DEFAULT_MEASURE = {
-    "mm_per_px": 0.532,            # 假设: 数据集果实最大径中位数约 70 mm 对应的比例尺
+    "mm_per_px": 0.5049,           # 现场软件标定斜率: 果径(mm) = 像素 × 0.5049 + 3.74
+    "mm_offset": 3.74,             # 现场软件标定截距
     "min_area_ratio": 0.02,        # 前景面积占比 < 2% 判为空杯
     "orange_hue_range": [4, 28],   # OpenCV HSV H: 0~179；橙/橙红约 4~28
     "orange_sat_min": 50,
@@ -107,7 +110,7 @@ def measure_bgr(bgr: np.ndarray, cfg: dict | None = None) -> MeasureResult:
     orange = ((hh >= lo) & (hh <= hi) & (ss > m["orange_sat_min"]) & (vv > m["orange_val_min"]) & sel).sum()
     orange_ratio = float(orange) / float(max(int(sel.sum()), 1))
     color = m["orange_label"] if orange_ratio >= float(m["orange_ratio_threshold"]) else m["non_orange_label"]
-    diameter_mm = diameter_px * float(m["mm_per_px"])
+    diameter_mm = diameter_px * float(m["mm_per_px"]) + float(m.get("mm_offset", 0.0))
     return MeasureResult(
         False,
         float(diameter_px),

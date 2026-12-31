@@ -43,7 +43,8 @@ def main() -> None:
     ap.add_argument("--out", default="", help="NDJSON 输出路径（默认 outputs/protocol_<名称>.ndjson）")
     ap.add_argument("--ch", type=int, default=0, help="通道号 1~4（默认取配置 protocol.channel）")
     ap.add_argument("--cup-start", type=int, default=1, help="模拟起始果杯号 1~638")
-    ap.add_argument("--mm-per-px", type=float, default=0.0, help="覆盖配置中的比例尺")
+    ap.add_argument("--mm-per-px", type=float, default=0.0, help="覆盖配置中的比例尺斜率")
+    ap.add_argument("--mm-offset", type=float, default=None, help="覆盖配置中的比例尺截距")
     ap.add_argument("--debug-dir", default="", help="可选：保存分割/直径可视化图到该目录")
     ap.add_argument("--no-tta", action="store_true")
     ap.add_argument("--batch-size", type=int, default=32)
@@ -56,6 +57,8 @@ def main() -> None:
     mcfg = get_measure_cfg(cfg)
     if args.mm_per_px > 0:
         mcfg["mm_per_px"] = args.mm_per_px
+    if args.mm_offset is not None:
+        mcfg["mm_offset"] = args.mm_offset
     pcfg = cfg["protocol"]
     ch = int(args.ch) if args.ch else int(pcfg["channel"])
     if not 1 <= ch <= 4:
@@ -137,8 +140,9 @@ def main() -> None:
         df["color"].value_counts().to_dict(),
         df["defect"].value_counts().to_dict(),
     ))
-    print("直径(mm): min=%.1f  median=%.1f  max=%.1f  (mm_per_px=%.3f)" % (
-        df["diameter_mm"].min(), df["diameter_mm"].median(), df["diameter_mm"].max(), mcfg["mm_per_px"]))
+    print("直径(mm): min=%.1f  median=%.1f  max=%.1f  (公式: 像素 × %.4f + %.2f)" % (
+        df["diameter_mm"].min(), df["diameter_mm"].median(), df["diameter_mm"].max(),
+        mcfg["mm_per_px"], mcfg.get("mm_offset", 0.0)))
 
 
 if __name__ == "__main__":
