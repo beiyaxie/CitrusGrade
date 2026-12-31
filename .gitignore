@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+outputs/
+runs/*/fold_*/
+runs/*/*.log
+runs/*/eval_external/

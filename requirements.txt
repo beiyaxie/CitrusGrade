@@ -1,0 +1,12 @@
+# CitrusGrade 依赖（yolov5 conda 环境中除 timm 外均已具备）
+# Python 3.9, torch 2.8.0+cu126, torchvision 0.23.0+cu126
+timm>=1.0.30
+torch>=2.0
+torchvision>=0.15
+numpy
+pandas
+pillow
+scikit-learn
+matplotlib
+seaborn
+pyyaml

@@ -1,0 +1,65 @@
+# CitrusGrade 主配置：ConvNeXt-Tiny (ImageNet-22K 预训练 → 柑橘 4 级分类)
+# 相对路径均相对项目根目录（柑橘分类/）
+
+data:
+  root: "C:/Users/xiehe/Desktop/1228复核包"   # 原始数据目录（只读，不会修改）
+  grades: ["A", "B", "C", "E"]                 # 参与训练的等级；拿不准/复核标准/exe/txt 自动忽略
+  index_csv: "data/index.csv"                  # 自动生成的图片索引
+  splits_json: "data/splits.json"              # 自动生成的按果子分组 5 折划分
+  num_folds: 5
+  seed: 42
+
+model:
+  name: "convnext_tiny.fb_in22k_ft_in1k"       # timm 模型名；可换 convnext_small.fb_in22k_ft_in1k 等
+  pretrained: true
+  img_size: 224
+  eval_resize: 256                             # 验证/推理：短边缩放到 256 再中心裁剪 224
+  drop_rate: 0.2
+  drop_path_rate: 0.2
+
+train:
+  epochs: 30
+  batch_size: 32
+  workers: 4                                   # Windows 下 DataLoader 进程数；报错可改 0
+  weight_decay: 0.05
+  lr_backbone: 3.0e-4
+  lr_head: 1.0e-3
+  warmup_epochs: 3
+  label_smoothing: 0.1
+  class_weight: "sqrt"                         # A 级样本偏少，按 sqrt(1/数量) 加权；可选 none / inverse
+  grad_clip: 1.0
+  amp: true                                    # 混合精度训练
+  early_stop_patience: 10
+  seed: 42
+  eval_tta: true                               # 验证/推理时使用 4 视角 TTA
+  augment:
+    rrc_scale: [0.7, 1.0]                      # RandomResizedCrop 面积比例
+    rrc_ratio: [0.85, 1.18]
+    rotation: 15                               # 随机旋转 ±15°
+    hflip: 0.5
+    vflip: 0.2
+    color_jitter: [0.2, 0.2, 0.15, 0.02]       # 亮度/对比度/饱和度/色相
+    random_erasing: 0.1                        # 随机遮挡，提升对局部瑕疵的鲁棒性
+
+out:
+  dir: "runs/convnext_tiny"                    # 输出目录：模型权重、指标、图表
+
+# ---- 以下为协议输出所需的几何测径 / 颜色判断参数（无需训练） ----
+measure:
+  mm_per_px: 0.532                             # 默认假设比例尺（中位果径≈70mm）；拿到现场标定后改这里
+  min_area_ratio: 0.02                         # 前景面积占比 < 2% 判为空杯
+  orange_hue_range: [4, 28]                    # OpenCV HSV 色相范围：橙/橙红
+  orange_sat_min: 50
+  orange_val_min: 40
+  orange_ratio_threshold: 0.5                  # 橙色像素占比 >= 0.5 判"橙"，否则"非橙"
+  edge_erode: 5
+  orange_label: "橙"
+  non_orange_label: "非橙"
+  empty_label: "无"
+
+protocol:
+  host: "127.0.0.1"                            # 模拟阶段默认本机；现场改成总控 IP
+  port: 49401
+  channel: 1                                   # 物理通道号 1~4（模拟时固定/命令行指定）
+  total_cups: 638                              # 产线总果杯数 N
+  heartbeat_interval: 3.0                      # 心跳间隔（秒），协议要求 2~5s
